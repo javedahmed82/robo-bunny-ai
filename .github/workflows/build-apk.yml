@@ -2,19 +2,16 @@ name: Build Robo Bunny APK
 
 on:
   push:
-    branches: [ main, master ]
-    paths:
-      - 'android-bunny/**'
-      - '.github/workflows/build-apk.yml'
+    branches:
+      - main
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: android-bunny
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -37,6 +34,7 @@ jobs:
           gradle-version: '8.10.2'
 
       - name: Build Debug APK
+        working-directory: android-bunny
         run: gradle assembleDebug --no-daemon
 
       - name: Upload Robo Bunny APK
