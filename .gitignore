@@ -1,0 +1,7 @@
+.env
+__pycache__/
+*.pyc
+android-bunny/.gradle/
+android-bunny/build/
+android-bunny/app/build/
+android-bunny/local.properties

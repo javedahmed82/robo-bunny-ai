@@ -1,0 +1,1883 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#070b14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Robo Dost">
+<title>Robo Dost — AI Companion</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: rgba(13, 24, 41, 0.94);
+    --border: rgba(0, 240, 255, 0.25);
+    --accent: #00f0ff;
+    --accent-rgb: 0, 240, 255;
+    --text: #e2f5ff;
+    --muted: #7da9c7;
+  }
+
+  body[data-mood="listening"] {
+    --accent: #22f59e;
+    --accent-rgb: 34, 245, 158;
+  }
+  body[data-mood="thinking"] {
+    --accent: #fbbf24;
+    --accent-rgb: 251, 191, 36;
+  }
+  body[data-mood="talking"] {
+    --accent: #38e8ff;
+    --accent-rgb: 56, 232, 255;
+  }
+  body[data-mood="happy"] {
+    --accent: #67e8f9;
+    --accent-rgb: 103, 232, 249;
+  }
+  body[data-mood="error"] {
+    --accent: #fb7185;
+    --accent-rgb: 251, 113, 133;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    height: 100%;
+    height: 100dvh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    background:
+      radial-gradient(circle at 50% 44%, rgba(var(--accent-rgb), 0.14) 0%, rgba(7, 11, 20, 0) 58%),
+      #070b14;
+    transition: background 0.35s ease;
+  }
+
+  /* Top bar */
+  .topbar {
+    position: fixed;
+    top: env(safe-area-inset-top, 10px);
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    z-index: 10;
+    pointer-events: none;
+  }
+  .topbar > * { pointer-events: auto; }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 13px;
+    border-radius: 999px;
+    background: rgba(13, 24, 41, 0.72);
+    border: 1px solid rgba(var(--accent-rgb), 0.32);
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    backdrop-filter: blur(8px);
+    cursor: pointer;
+    transition: border-color 0.25s, color 0.25s, transform 0.15s;
+  }
+  .pill:active { transform: scale(0.95); }
+  .pill .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  .actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid rgba(var(--accent-rgb), 0.3);
+    background: rgba(13, 24, 41, 0.72);
+    color: var(--text);
+    font-size: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    transition: transform 0.15s, border-color 0.25s, background 0.25s;
+  }
+  .icon-btn:active { transform: scale(0.92); }
+  .icon-btn.active {
+    border-color: var(--accent);
+    background: rgba(var(--accent-rgb), 0.18);
+    color: var(--accent);
+  }
+
+  /* Main interactive robot face stage */
+  .stage {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 72px 16px 140px;
+    position: relative;
+  }
+
+  .face-wrap {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 28px;
+  }
+
+  .pulse-ring {
+    position: absolute;
+    inset: -14px;
+    border-radius: 50%;
+    border: 2px solid rgba(var(--accent-rgb), 0);
+    pointer-events: none;
+    transition: border-color 0.3s;
+  }
+  body[data-mood="listening"] .pulse-ring {
+    border-color: rgba(var(--accent-rgb), 0.45);
+    animation: pulseRing 1.4s ease-out infinite;
+  }
+  @keyframes pulseRing {
+    0% { transform: scale(0.88); opacity: 0.9; }
+    100% { transform: scale(1.18); opacity: 0; }
+  }
+
+  .face {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 38px;
+    transition: transform 0.25s ease;
+  }
+  body[data-mood="listening"] .face { transform: scale(1.04); }
+  body[data-mood="thinking"] .face { transform: translateY(-4px); }
+  body.waking .face { animation: bunnyHop 0.55s cubic-bezier(0.28, 0.84, 0.42, 1); }
+  @keyframes bunnyHop {
+    0% { transform: scale(1) translateY(0); }
+    30% { transform: scale(1.08, 0.94) translateY(4px); }
+    55% { transform: scale(0.96, 1.07) translateY(-18px); }
+    80% { transform: scale(1.03, 0.98) translateY(2px); }
+    100% { transform: scale(1) translateY(0); }
+  }
+
+  .eyes {
+    display: flex;
+    gap: clamp(36px, 12vw, 66px);
+  }
+
+  .eye {
+    width: clamp(96px, 28vw, 132px);
+    height: clamp(96px, 28vw, 132px);
+    background: #0c192a;
+    border: 4px solid var(--accent);
+    border-radius: 50%;
+    box-shadow:
+      0 0 28px rgba(var(--accent-rgb), 0.42),
+      inset 0 0 20px rgba(var(--accent-rgb), 0.12);
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.12s ease, border-color 0.3s ease, box-shadow 0.3s ease, border-radius 0.25s ease;
+  }
+
+  .eye.blink {
+    transform: scaleY(0.08);
+  }
+
+  body[data-mood="happy"] .eye {
+    transform: scaleY(0.76) translateY(-4px);
+    border-radius: 52% 52% 38% 38%;
+  }
+  body[data-mood="error"] .eye {
+    transform: scaleY(0.72);
+  }
+
+  .pupil {
+    width: 42%;
+    height: 42%;
+    background: var(--accent);
+    border-radius: 50%;
+    box-shadow: 0 0 20px rgba(var(--accent-rgb), 0.85);
+    position: absolute;
+    top: 29%;
+    left: 29%;
+    transform: translate(0px, 0px);
+    transition: transform 0.16s ease-out, background 0.3s ease, box-shadow 0.3s ease;
+  }
+  .pupil::after {
+    content: "";
+    width: 30%;
+    height: 30%;
+    background: #ffffff;
+    border-radius: 50%;
+    position: absolute;
+    top: 16%;
+    left: 18%;
+    opacity: 0.95;
+  }
+
+  /* Subtle thinking orbit dot */
+  .think-dots {
+    display: flex;
+    gap: 10px;
+    height: 28px;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.2s;
+    position: absolute;
+    bottom: -14px;
+  }
+  body[data-mood="thinking"] .think-dots { opacity: 1; }
+  .think-dots span {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+    animation: bounceDot 1s ease-in-out infinite;
+  }
+  .think-dots span:nth-child(2) { animation-delay: 0.18s; }
+  .think-dots span:nth-child(3) { animation-delay: 0.36s; }
+  @keyframes bounceDot {
+    0%, 80%, 100% { transform: translateY(0); opacity: 0.45; }
+    40% { transform: translateY(-9px); opacity: 1; }
+  }
+
+  /* Mouth expressions */
+  .mouth {
+    width: clamp(104px, 32vw, 140px);
+    height: 22px;
+    border: 4px solid var(--accent);
+    border-radius: 24px;
+    box-shadow: 0 0 22px rgba(var(--accent-rgb), 0.38);
+    transition: width 0.18s ease, height 0.1s ease, border-radius 0.18s ease, background 0.15s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+    position: relative;
+  }
+  body[data-mood="listening"] .mouth {
+    width: 48px;
+    height: 36px;
+    border-radius: 50%;
+    background: rgba(var(--accent-rgb), 0.16);
+  }
+  body[data-mood="thinking"] .mouth {
+    width: 68px;
+    height: 14px;
+    border-radius: 12px;
+    opacity: 0.85;
+  }
+  body[data-mood="happy"] .mouth {
+    width: 124px;
+    height: 44px;
+    border-top-color: transparent;
+    border-radius: 0 0 70px 70px;
+    box-shadow: 0 10px 22px -6px rgba(var(--accent-rgb), 0.5);
+  }
+  body[data-mood="error"] .mouth {
+    width: 82px;
+    height: 16px;
+    border-radius: 10px;
+  }
+  .mouth.talking {
+    width: clamp(92px, 28vw, 124px);
+    height: 54px;
+    border-radius: 28px;
+    background: rgba(var(--accent-rgb), 0.25);
+  }
+
+  /* Bottom caption & controls */
+  .bottom {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 10px 16px calc(env(safe-area-inset-bottom, 12px) + 12px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    z-index: 10;
+    pointer-events: none;
+  }
+  .bottom > * { pointer-events: auto; }
+
+  #status {
+    max-width: min(92vw, 540px);
+    padding: 10px 16px;
+    border-radius: 16px;
+    background: rgba(13, 24, 41, 0.72);
+    border: 1px solid rgba(var(--accent-rgb), 0.22);
+    color: var(--text);
+    font-size: 14.5px;
+    line-height: 1.45;
+    text-align: center;
+    backdrop-filter: blur(8px);
+    user-select: text;
+    word-break: break-word;
+  }
+
+  #sub {
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+    max-width: 90vw;
+    min-height: 16px;
+  }
+
+  .type-bar {
+    display: none;
+    width: min(94vw, 540px);
+    gap: 8px;
+    align-items: center;
+  }
+  .type-bar.open { display: flex; }
+  .type-bar input {
+    flex: 1;
+    padding: 11px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(var(--accent-rgb), 0.4);
+    background: rgba(13, 24, 41, 0.92);
+    color: var(--text);
+    font-size: 15px;
+    outline: none;
+  }
+  .type-bar button {
+    padding: 11px 18px;
+    border-radius: 999px;
+    border: none;
+    background: var(--accent);
+    color: #04101c;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  /* Settings modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(3, 6, 12, 0.78);
+    backdrop-filter: blur(6px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 50;
+  }
+  .modal-backdrop.open { display: flex; }
+
+  .modal {
+    width: min(100%, 460px);
+    max-height: 88dvh;
+    overflow-y: auto;
+    background: var(--panel);
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    border-radius: 20px;
+    padding: 20px;
+    color: var(--text);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    user-select: text;
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .modal-header h2 {
+    font-size: 18px;
+    color: #00f0ff;
+  }
+
+  .field {
+    margin-bottom: 14px;
+  }
+  .field label {
+    display: block;
+    font-size: 12.5px;
+    color: #9bd6f5;
+    margin-bottom: 6px;
+    font-weight: 600;
+  }
+  .field input[type="text"],
+  .field input[type="password"],
+  .field input[type="url"],
+  .field select,
+  .field textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(0, 240, 255, 0.28);
+    background: #081220;
+    color: var(--text);
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+  }
+  .field textarea {
+    resize: vertical;
+    min-height: 68px;
+    line-height: 1.4;
+  }
+  .field small {
+    display: block;
+    margin-top: 5px;
+    font-size: 11.5px;
+    color: var(--muted);
+    line-height: 1.35;
+  }
+
+  .row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .row > input { flex: 1; }
+
+  .slider-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .slider-row input[type="range"] {
+    width: 100%;
+    accent-color: #00f0ff;
+  }
+
+  .toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(8, 18, 32, 0.7);
+    border: 1px solid rgba(0, 240, 255, 0.16);
+    margin-bottom: 10px;
+    font-size: 13.5px;
+  }
+  .toggle input[type="checkbox"] {
+    width: 19px;
+    height: 19px;
+    accent-color: #00f0ff;
+    cursor: pointer;
+  }
+
+  .btn {
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    background: rgba(0, 240, 255, 0.12);
+    color: #00f0ff;
+    font-weight: 600;
+    font-size: 13.5px;
+    cursor: pointer;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary {
+    background: #00f0ff;
+    color: #04101c;
+    border-color: #00f0ff;
+  }
+  .btn-danger {
+    border-color: rgba(251, 113, 133, 0.45);
+    color: #fda4af;
+    background: rgba(251, 113, 133, 0.1);
+  }
+  .btn-block { width: 100%; }
+
+  #testResult {
+    font-size: 12.5px;
+    margin-top: 8px;
+    min-height: 16px;
+    line-height: 1.4;
+  }
+  #testResult.ok { color: #22f59e; }
+  #testResult.err { color: #fb7185; }
+
+  .divider {
+    height: 1px;
+    background: rgba(0, 240, 255, 0.15);
+    margin: 14px 0;
+  }
+
+  video, canvas { display: none; }
+</style>
+</head>
+<body data-mood="idle">
+
+  <header class="topbar">
+    <button class="pill" id="modePill" type="button" title="AI Settings kholo">
+      <span class="dot"></span>
+      <span id="modeLabel">Demo Mode</span>
+    </button>
+    <div class="actions">
+      <button class="icon-btn" id="visionBtn" type="button" title="AI Vision (camera photo AI ko bhejo)" aria-label="Vision toggle">👁️</button>
+      <button class="icon-btn" id="camBtn" type="button" title="Camera Eye Tracking On/Off" aria-label="Camera toggle">📷</button>
+      <button class="icon-btn" id="replayBtn" type="button" title="Last reply phir se bolo" aria-label="Replay voice">🔊</button>
+      <button class="icon-btn" id="chatBtn" type="button" title="Type karke baat karo" aria-label="Type message">💬</button>
+      <button class="icon-btn" id="settingsBtn" type="button" title="Settings" aria-label="Settings">⚙️</button>
+    </div>
+  </header>
+
+  <main class="stage" id="screen" role="button" tabindex="0" aria-label="Tap karke Robo Dost se baat karo">
+    <div class="face-wrap">
+      <div class="pulse-ring"></div>
+      <div class="face">
+        <div class="eyes">
+          <div class="eye" id="eyeL"><div class="pupil" id="pupL"></div></div>
+          <div class="eye" id="eyeR"><div class="pupil" id="pupR"></div></div>
+        </div>
+        <div class="mouth" id="mouth"></div>
+      </div>
+      <div class="think-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+    </div>
+  </main>
+
+  <footer class="bottom">
+    <form class="type-bar" id="typeForm">
+      <input type="text" id="typeInput" placeholder="Yahan likho aur bhejo..." autocomplete="off">
+      <button type="submit">Bhejo</button>
+    </form>
+    <div id="status">Face par TAP karo aur bolo!</div>
+    <div id="sub">API key lagane ke liye upar ⚙️ Settings dabao</div>
+  </footer>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="modalBackdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="modal-header">
+        <h2 id="settingsTitle">⚙️ Robo Dost Settings</h2>
+        <button class="icon-btn" id="closeModalBtn" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="field">
+        <label for="providerSelect">AI Provider</label>
+        <select id="providerSelect">
+          <option value="auto">Auto (Termux Server Keys + Fallback)</option>
+          <option value="gemini">Google Gemini (Free Tier)</option>
+          <option value="openrouter">OpenRouter (Many Free Models)</option>
+          <option value="groq">Groq (Super Fast)</option>
+          <option value="openai">OpenAI / Custom Compatible</option>
+        </select>
+        <small id="serverKeyNote">Termux server check ho raha hai...</small>
+      </div>
+
+      <div class="field">
+        <label for="apiKeyInput">API Key (sirf aapke phone mein save hogi)</label>
+        <div class="row">
+          <input type="password" id="apiKeyInput" placeholder="Paste your API key here..." autocomplete="off">
+          <button class="btn" id="toggleKeyBtn" type="button">Show</button>
+        </div>
+        <small>Key browser ke <code>localStorage</code> mein store hoti hai aur sirf selected AI provider ko bheji jaati hai.</small>
+      </div>
+
+      <div class="field">
+        <label for="modelInput">Model Name</label>
+        <input type="text" id="modelInput" placeholder="gemini-helium">
+      </div>
+
+      <div class="field" id="customUrlField" style="display:none;">
+        <label for="customUrlInput">Chat Completions Endpoint URL</label>
+        <input type="url" id="customUrlInput" placeholder="https://api.openai.com/v1/chat/completions">
+      </div>
+
+      <div class="row" style="margin-bottom:4px;">
+        <button class="btn" id="testKeyBtn" type="button" style="flex:1;">🧪 Test API Key</button>
+        <button class="btn btn-danger" id="clearKeyBtn" type="button">Clear Key</button>
+      </div>
+      <div id="testResult"></div>
+
+      <div class="divider"></div>
+
+      <div class="field">
+        <label for="robotNameInput">Robot Name</label>
+        <input type="text" id="robotNameInput" placeholder="Robo Dost">
+      </div>
+
+      <div class="field">
+        <label for="systemPromptInput">Personality / System Prompt</label>
+        <textarea id="systemPromptInput"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="langSelect">Speech Language</label>
+        <select id="langSelect">
+          <option value="hi-IN">Hindi / Hinglish (hi-IN)</option>
+          <option value="en-IN">English India (en-IN)</option>
+          <option value="en-US">English US (en-US)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="voiceSelect">Voice</label>
+        <div class="row">
+          <select id="voiceSelect" style="flex:1;"></select>
+          <button class="btn" id="testVoiceBtn" type="button">🔊</button>
+        </div>
+      </div>
+
+      <div class="field slider-row">
+        <div>
+          <label for="pitchRange">Pitch: <span id="pitchVal">1.20</span></label>
+          <input type="range" id="pitchRange" min="0.6" max="1.8" step="0.05" value="1.2">
+        </div>
+        <div>
+          <label for="rateRange">Speed: <span id="rateVal">1.00</span></label>
+          <input type="range" id="rateRange" min="0.7" max="1.4" step="0.05" value="1.0">
+        </div>
+      </div>
+
+      <label class="toggle">
+        <span>📷 Camera Eye Tracking</span>
+        <input type="checkbox" id="camToggle" checked>
+      </label>
+
+      <label class="toggle">
+        <span>👁️ AI Vision (poochhne par photo AI ko bhejo)</span>
+        <input type="checkbox" id="visionToggle">
+      </label>
+
+      <label class="toggle">
+        <span>👋 Touch karte hi "Hi!" bole (Bunny wakeup)</span>
+        <input type="checkbox" id="greetToggle" checked>
+      </label>
+
+      <label class="toggle">
+        <span>🔁 Auto-Listen (hands-free mode)</span>
+        <input type="checkbox" id="autoListenToggle">
+      </label>
+
+      <div class="divider"></div>
+
+      <div class="row" style="flex-wrap:wrap;">
+        <button class="btn btn-primary" id="saveSettingsBtn" type="button" style="flex:1;">Save Settings</button>
+        <button class="btn" id="resetChatBtn" type="button">Reset Chat</button>
+      </div>
+      <button class="btn btn-block" id="installBtn" type="button" style="display:none; margin-top:10px;">📲 Install App on Home Screen</button>
+    </div>
+  </div>
+
+  <video id="cam" autoplay playsinline muted></video>
+  <canvas id="canvas" width="64" height="48"></canvas>
+  <canvas id="snapCanvas" width="320" height="240"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'robo_dost_settings_v1';
+  const PROVIDER_DEFAULTS = {
+    auto: {
+      label: 'Auto AI',
+      model: '',
+      url: ''
+    },
+    gemini: {
+      label: 'Gemini AI',
+      model: 'gemini-helium',
+      url: ''
+    },
+    openrouter: {
+      label: 'OpenRouter',
+      model: 'google/gemini-2.0-flash-exp:free',
+      url: 'https://openrouter.ai/api/v1/chat/completions'
+    },
+    groq: {
+      label: 'Groq AI',
+      model: 'llama-3.1-8b-instant',
+      url: 'https://api.groq.com/openai/v1/chat/completions'
+    },
+    openai: {
+      label: 'OpenAI',
+      model: 'gpt-4o-mini',
+      url: 'https://api.openai.com/v1/chat/completions'
+    }
+  };
+
+  const DEFAULT_SETTINGS = {
+    provider: 'auto',
+    apiKey: '',
+    model: '',
+    customUrl: 'https://api.openai.com/v1/chat/completions',
+    robotName: 'Robo Dost',
+    systemPrompt:
+      'Tum ek cute, friendly aur funny AI robot companion ho jiska naam Robo Dost hai. Hamesha simple, chhote aur natural Hindi ya Hinglish mein 1 se 2 chhote sentences mein jawab do. Markdown, bullet points, asterisks ya emojis bilkul mat likho kyunki tumhara jawab voice mein bola jayega.',
+    lang: 'hi-IN',
+    voiceName: '',
+    pitch: 1.2,
+    rate: 1.0,
+    cameraEnabled: true,
+    visionEnabled: false,
+    greetOnTap: true,
+    autoListen: false
+  };
+
+  // Detected from local Termux proxy (/api/status) — booleans only, never keys
+  let serverStatus = { online: false, providers: {}, anyKey: false, defaults: {} };
+  let hasGreetedThisSession = false;
+
+  function loadSettings() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      return { ...DEFAULT_SETTINGS, ...saved };
+    } catch {
+      return { ...DEFAULT_SETTINGS };
+    }
+  }
+
+  let settings = loadSettings();
+  let history = []; // [{ role: 'user' | 'assistant', text: string }]
+  const MAX_HISTORY = 10;
+
+  // DOM refs
+  const body = document.body;
+  const screenEl = document.getElementById('screen');
+  const eyeL = document.getElementById('eyeL');
+  const eyeR = document.getElementById('eyeR');
+  const pupL = document.getElementById('pupL');
+  const pupR = document.getElementById('pupR');
+  const mouth = document.getElementById('mouth');
+  const statusEl = document.getElementById('status');
+  const subEl = document.getElementById('sub');
+  const modePill = document.getElementById('modePill');
+  const modeLabel = document.getElementById('modeLabel');
+  const visionBtn = document.getElementById('visionBtn');
+  const camBtn = document.getElementById('camBtn');
+  const replayBtn = document.getElementById('replayBtn');
+  const chatBtn = document.getElementById('chatBtn');
+  const settingsBtn = document.getElementById('settingsBtn');
+  const typeForm = document.getElementById('typeForm');
+  const typeInput = document.getElementById('typeInput');
+  const video = document.getElementById('cam');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const snapCanvas = document.getElementById('snapCanvas');
+  const snapCtx = snapCanvas.getContext('2d');
+
+  // Modal refs
+  const modalBackdrop = document.getElementById('modalBackdrop');
+  const closeModalBtn = document.getElementById('closeModalBtn');
+  const providerSelect = document.getElementById('providerSelect');
+  const apiKeyInput = document.getElementById('apiKeyInput');
+  const toggleKeyBtn = document.getElementById('toggleKeyBtn');
+  const modelInput = document.getElementById('modelInput');
+  const customUrlField = document.getElementById('customUrlField');
+  const customUrlInput = document.getElementById('customUrlInput');
+  const testKeyBtn = document.getElementById('testKeyBtn');
+  const clearKeyBtn = document.getElementById('clearKeyBtn');
+  const testResult = document.getElementById('testResult');
+  const robotNameInput = document.getElementById('robotNameInput');
+  const systemPromptInput = document.getElementById('systemPromptInput');
+  const langSelect = document.getElementById('langSelect');
+  const voiceSelect = document.getElementById('voiceSelect');
+  const testVoiceBtn = document.getElementById('testVoiceBtn');
+  const pitchRange = document.getElementById('pitchRange');
+  const pitchVal = document.getElementById('pitchVal');
+  const rateRange = document.getElementById('rateRange');
+  const rateVal = document.getElementById('rateVal');
+  const serverKeyNote = document.getElementById('serverKeyNote');
+  const camToggle = document.getElementById('camToggle');
+  const visionToggle = document.getElementById('visionToggle');
+  const greetToggle = document.getElementById('greetToggle');
+  const autoListenToggle = document.getElementById('autoListenToggle');
+  const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+  const resetChatBtn = document.getElementById('resetChatBtn');
+  const installBtn = document.getElementById('installBtn');
+
+  function saveSettings() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+    updateModeUI();
+  }
+
+  function getActiveServerProviders() {
+    return Object.entries(serverStatus.providers || {})
+      .filter(([, ok]) => Boolean(ok))
+      .map(([name]) => name);
+  }
+
+  function hasAnyConfiguredAI() {
+    if (settings.apiKey.trim()) return true;
+    if (serverStatus.anyKey) return true;
+    return false;
+  }
+
+  function canUseServerProxy(cfg = settings) {
+    if (!serverStatus.online) return false;
+    if (cfg.apiKey && cfg.apiKey.trim()) return false; // explicit browser key overrides proxy
+    if (cfg.provider === 'auto') return serverStatus.anyKey;
+    return Boolean(serverStatus.providers?.[cfg.provider]);
+  }
+
+  async function refreshServerStatus() {
+    if (location.protocol === 'file:') return;
+    try {
+      const res = await fetch('./api/status', { cache: 'no-store' });
+      if (!res.ok) throw new Error('offline');
+      const data = await res.json();
+      serverStatus = {
+        online: true,
+        providers: data.providers || {},
+        anyKey: Boolean(data.anyKey),
+        defaults: data.defaults || {}
+      };
+    } catch {
+      serverStatus = { online: false, providers: {}, anyKey: false, defaults: {} };
+    }
+    updateModeUI();
+  }
+
+  function updateModeUI() {
+    const serverList = getActiveServerProviders();
+    const hasBrowserKey = Boolean(settings.apiKey.trim());
+
+    if (serverStatus.online && serverList.length > 0) {
+      serverKeyNote.textContent = `✅ Termux proxy active! Detected keys: ${serverList.join(', ')}`;
+      serverKeyNote.style.color = '#22f59e';
+    } else if (serverStatus.online) {
+      serverKeyNote.textContent = 'Termux server chal raha hai, par abhi GEMINI_API_KEY / OPENROUTER_API_KEY / GROQ_API_KEY set nahi mili.';
+      serverKeyNote.style.color = '#fbbf24';
+    } else {
+      serverKeyNote.textContent = 'Browser mode: neeche API key paste karo (ya server.py chalao).';
+      serverKeyNote.style.color = '#7da9c7';
+    }
+
+    if (hasBrowserKey && settings.provider !== 'auto') {
+      modeLabel.textContent = PROVIDER_DEFAULTS[settings.provider]?.label || 'AI Live';
+      subEl.textContent = `${settings.robotName} ready hai • Model: ${settings.model || PROVIDER_DEFAULTS[settings.provider]?.model}`;
+    } else if (canUseServerProxy()) {
+      const label = settings.provider === 'auto'
+        ? `Termux AI (${serverList.length})`
+        : (PROVIDER_DEFAULTS[settings.provider]?.label || 'Termux AI');
+      modeLabel.textContent = label;
+      subEl.textContent = `Termux keys active: ${serverList.join(' + ')} (auto-fallback ready)`;
+    } else {
+      modeLabel.textContent = 'Demo Mode';
+      subEl.textContent = 'Smart AI ke liye Termux keys export karo ya ⚙️ Settings mein key daalo';
+    }
+    camBtn.classList.toggle('active', settings.cameraEnabled);
+    visionBtn.classList.toggle('active', settings.visionEnabled);
+  }
+
+  function setMood(mood) {
+    body.setAttribute('data-mood', mood);
+    if (mood === 'thinking') {
+      targetX = 12;
+      targetY = -10;
+    } else if (mood === 'idle' && !cameraStream) {
+      targetX = 0;
+      targetY = 0;
+    }
+  }
+
+  function setStatus(text, subText) {
+    statusEl.textContent = text;
+    if (typeof subText === 'string') subEl.textContent = subText;
+  }
+
+  // ===== 1. Natural Blinking & Smooth Pupil Gaze =====
+  let curX = 0, curY = 0;
+  let targetX = 0, targetY = 0;
+  let lastMotionAt = 0;
+
+  function scheduleBlink() {
+    const wait = 2600 + Math.random() * 2600;
+    setTimeout(() => {
+      if (body.getAttribute('data-mood') !== 'happy') {
+        eyeL.classList.add('blink');
+        eyeR.classList.add('blink');
+        setTimeout(() => {
+          eyeL.classList.remove('blink');
+          eyeR.classList.remove('blink');
+        }, 145);
+      }
+      scheduleBlink();
+    }, wait);
+  }
+  scheduleBlink();
+
+  // Gentle idle gaze drift when no motion detected recently
+  setInterval(() => {
+    const mood = body.getAttribute('data-mood');
+    if (mood === 'thinking') {
+      targetX = (Math.sin(Date.now() / 650) * 14);
+      targetY = -10;
+      return;
+    }
+    if (Date.now() - lastMotionAt > 2400 && mood === 'idle') {
+      targetX = (Math.random() - 0.5) * 18;
+      targetY = (Math.random() - 0.5) * 10;
+    }
+  }, 1900);
+
+  function animatePupils() {
+    curX += (targetX - curX) * 0.14;
+    curY += (targetY - curY) * 0.14;
+    const t = `translate(${curX.toFixed(1)}px, ${curY.toFixed(1)}px)`;
+    pupL.style.transform = t;
+    pupR.style.transform = t;
+    requestAnimationFrame(animatePupils);
+  }
+  requestAnimationFrame(animatePupils);
+
+  // ===== 2. Camera Motion Tracking =====
+  let cameraStream = null;
+  let trackTimer = null;
+  let prevFrame = null;
+
+  async function startCamera() {
+    if (!settings.cameraEnabled || cameraStream) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      subEl.textContent = 'Camera supported nahi hai, par voice/chat mast chalega!';
+      return;
+    }
+    try {
+      cameraStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 160 }, height: { ideal: 120 } },
+        audio: false
+      });
+      video.srcObject = cameraStream;
+      prevFrame = null;
+      trackTimer = setInterval(trackPerson, 130);
+      camBtn.classList.add('active');
+    } catch {
+      camBtn.classList.remove('active');
+      subEl.textContent = 'Camera permission nahi mili (tap karke baat kar sakte ho!)';
+    }
+  }
+
+  function stopCamera() {
+    if (trackTimer) {
+      clearInterval(trackTimer);
+      trackTimer = null;
+    }
+    if (cameraStream) {
+      cameraStream.getTracks().forEach((tr) => tr.stop());
+      cameraStream = null;
+    }
+    video.srcObject = null;
+    prevFrame = null;
+    camBtn.classList.remove('active');
+  }
+
+  function trackPerson() {
+    if (!cameraStream || video.readyState < 2) return;
+    if (body.getAttribute('data-mood') === 'thinking') return;
+    ctx.drawImage(video, 0, 0, 64, 48);
+    const frame = ctx.getImageData(0, 0, 64, 48).data;
+    if (prevFrame) {
+      let sumX = 0, sumY = 0, count = 0;
+      for (let y = 0; y < 48; y += 2) {
+        for (let x = 0; x < 64; x += 2) {
+          const i = (y * 64 + x) * 4;
+          const diff =
+            Math.abs(frame[i] - prevFrame[i]) +
+            Math.abs(frame[i + 1] - prevFrame[i + 1]) +
+            Math.abs(frame[i + 2] - prevFrame[i + 2]);
+          if (diff > 55) {
+            sumX += 64 - x; // Mirror front camera
+            sumY += y;
+            count++;
+          }
+        }
+      }
+      if (count > 8) {
+        targetX = Math.max(-22, Math.min(22, ((sumX / count) / 64 - 0.5) * 48));
+        targetY = Math.max(-16, Math.min(16, ((sumY / count) / 48 - 0.5) * 34));
+        lastMotionAt = Date.now();
+      }
+    }
+    prevFrame = new Uint8ClampedArray(frame);
+  }
+
+  // ===== 3. Speech Synthesis (Android Chrome fixes + safe cleanup) =====
+  let talkInterval = null;
+  let talkSafetyTimer = null;
+  let speakDelayTimer = null;
+  let isSpeaking = false;
+  let ttsUnlocked = false;
+  let lastReplyText = '';
+  let lastReplyMood = 'idle';
+  let availableVoices = [];
+
+  function unlockTTS() {
+    if (ttsUnlocked || !('speechSynthesis' in window)) return;
+    ttsUnlocked = true;
+    try {
+      speechSynthesis.resume();
+    } catch {}
+  }
+
+  function populateVoices() {
+    if (!('speechSynthesis' in window)) return;
+    availableVoices = speechSynthesis.getVoices() || [];
+    const current = settings.voiceName;
+    voiceSelect.innerHTML = '';
+
+    const autoOpt = document.createElement('option');
+    autoOpt.value = '';
+    autoOpt.textContent = `Auto (${settings.lang})`;
+    voiceSelect.appendChild(autoOpt);
+
+    const sorted = [...availableVoices].sort((a, b) => {
+      const aMatch = a.lang.toLowerCase().startsWith(settings.lang.slice(0, 2).toLowerCase()) ? 0 : 1;
+      const bMatch = b.lang.toLowerCase().startsWith(settings.lang.slice(0, 2).toLowerCase()) ? 0 : 1;
+      if (aMatch !== bMatch) return aMatch - bMatch;
+      return a.name.localeCompare(b.name);
+    });
+
+    for (const v of sorted) {
+      const opt = document.createElement('option');
+      opt.value = v.name;
+      opt.textContent = `${v.name} (${v.lang})`;
+      if (v.name === current) opt.selected = true;
+      voiceSelect.appendChild(opt);
+    }
+  }
+
+  if ('speechSynthesis' in window) {
+    populateVoices();
+    speechSynthesis.onvoiceschanged = populateVoices;
+  }
+
+  function cleanForSpeech(text) {
+    return String(text || '')
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/[*_`~#>]/g, '')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/https?:\/\/\S+/g, '')
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function clearTalkTimers() {
+    if (talkInterval) {
+      clearInterval(talkInterval);
+      talkInterval = null;
+    }
+    if (talkSafetyTimer) {
+      clearTimeout(talkSafetyTimer);
+      talkSafetyTimer = null;
+    }
+    if (speakDelayTimer) {
+      clearTimeout(speakDelayTimer);
+      speakDelayTimer = null;
+    }
+    mouth.classList.remove('talking');
+    isSpeaking = false;
+  }
+
+  function stopSpeaking() {
+    clearTalkTimers();
+    if ('speechSynthesis' in window) {
+      try {
+        if (speechSynthesis.speaking || speechSynthesis.pending) {
+          speechSynthesis.cancel();
+        }
+      } catch {}
+    }
+  }
+
+  function speak(text, moodAfter = 'idle', allowAutoListen = true, voiceOverrides = null, retriedDefault = false, onDoneCallback = null) {
+    const wasBusy =
+      'speechSynthesis' in window &&
+      (speechSynthesis.speaking || speechSynthesis.pending || isSpeaking);
+
+    clearTalkTimers();
+    const displayText = String(text || '').trim();
+    const spokenText = cleanForSpeech(displayText);
+    lastReplyText = displayText;
+    lastReplyMood = moodAfter;
+    setStatus(displayText);
+
+    if (!('speechSynthesis' in window)) {
+      setMood(moodAfter);
+      subEl.textContent = 'Is browser mein Voice Output supported nahi hai.';
+      return;
+    }
+    if (!spokenText) {
+      setMood(moodAfter);
+      return;
+    }
+
+    const vCfg = voiceOverrides || settings;
+    const targetLang = vCfg.lang || 'hi-IN';
+
+    const launch = () => {
+      try { speechSynthesis.resume(); } catch {}
+
+      const utter = new SpeechSynthesisUtterance(spokenText);
+      utter.lang = targetLang;
+      utter.pitch = Number(vCfg.pitch) || 1.2;
+      utter.rate = Number(vCfg.rate) || 1.0;
+
+      if (!retriedDefault) {
+        let chosenVoice = null;
+        if (vCfg.voiceName) {
+          chosenVoice = availableVoices.find((v) => v.name === vCfg.voiceName) || null;
+        }
+        if (!chosenVoice && availableVoices.length > 0) {
+          chosenVoice =
+            availableVoices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase()) ||
+            availableVoices.find((v) => v.lang.toLowerCase().startsWith(targetLang.slice(0, 2).toLowerCase())) ||
+            null;
+        }
+        if (chosenVoice) {
+          utter.voice = chosenVoice;
+          utter.lang = chosenVoice.lang;
+        }
+      } else {
+        // Fallback: clear explicit voice & try phone default voice
+        utter.lang = 'en-IN';
+      }
+
+      isSpeaking = true;
+      setMood('talking');
+      talkInterval = setInterval(() => {
+        mouth.classList.toggle('talking');
+      }, 135);
+
+      const finish = () => {
+        if (!isSpeaking) return;
+        clearTalkTimers();
+        setMood(moodAfter);
+        if (moodAfter === 'happy') {
+          setTimeout(() => {
+            if (!isListening && !isSpeaking && body.getAttribute('data-mood') === 'happy') {
+              setMood('idle');
+            }
+          }, 2000);
+        }
+        if (typeof onDoneCallback === 'function') {
+          onDoneCallback();
+          return;
+        }
+        if (allowAutoListen && settings.autoListen && !modalBackdrop.classList.contains('open')) {
+          setTimeout(() => {
+            if (!isSpeaking && !isListening && !isThinking && !modalBackdrop.classList.contains('open')) {
+              startListening();
+            }
+          }, 650);
+        }
+      };
+
+      utter.onend = finish;
+      utter.onerror = (ev) => {
+        const errCode = ev?.error || 'unknown';
+        // Retry once with default voice if Hindi voice is unavailable
+        if (!retriedDefault && (errCode === 'language-unavailable' || errCode === 'voice-unavailable')) {
+          clearTalkTimers();
+          speak(displayText, moodAfter, allowAutoListen, voiceOverrides, true, onDoneCallback);
+          return;
+        }
+        if (errCode !== 'interrupted' && errCode !== 'canceled') {
+          subEl.textContent = `Voice error (${errCode}). Media volume & TTS check karo, ya 🔊 dabao.`;
+        }
+        finish();
+      };
+
+      const estMs = Math.min(25000, Math.max(4000, spokenText.length * 145));
+      talkSafetyTimer = setTimeout(finish, estMs);
+
+      try {
+        speechSynthesis.speak(utter);
+      } catch (e) {
+        subEl.textContent = 'Voice play nahi ho payi — 🔊 button tap karo.';
+        finish();
+      }
+    };
+
+    // Android Chrome bug fix: avoid calling cancel() and speak() in the same tick
+    if (wasBusy) {
+      try { speechSynthesis.cancel(); } catch {}
+      speakDelayTimer = setTimeout(launch, 140);
+    } else {
+      speakDelayTimer = setTimeout(launch, 40);
+    }
+  }
+
+  // ===== 4. Offline Fallback (Devanagari + Hinglish) =====
+  function getDemoReply(raw) {
+    const msg = raw.toLowerCase();
+    const has = (arr) => arr.some((k) => msg.includes(k));
+    const name = settings.robotName || 'Robo Dost';
+
+    if (has(['नाम', 'कौन', 'naam', 'kaun', 'who are you', 'your name'])) {
+      return { text: `Mera naam ${name} hai! Tumhara naam kya hai dost?`, mood: 'happy' };
+    }
+    if (has(['जोक', 'चुटकुला', 'हंसा', 'joke', 'chutkula', 'funny'])) {
+      const jokes = [
+        'Ek machhar ne dusre se kaha: main doctor banunga, kyunki sab mujhe dekh kar taali bajate hain!',
+        'Teacher ne pucha: chand par pehla kadam kisne rakha? Pappu bola: Neil Armstrong ne. Teacher boli: dusra? Pappu bola: unhone hi rakha hoga, ek pair pe thodi na ghoom rahe the!',
+        'Doctor bola: aapko aaram ki zaroorat hai, neend ki goli de di hai. Mareez bola: par ise khana kab hai? Doctor bola: raat ko aapke papa ko khila dena!'
+      ];
+      return { text: jokes[Math.floor(Math.random() * jokes.length)], mood: 'happy' };
+    }
+    if (has(['कहानी', 'किस्सा', 'स्टोरी', 'kahani', 'story'])) {
+      return {
+        text: 'Ek baar ek chhota robot tha jise aam bahut pasand tha. Ek din usne galti se charger mein aam ka ras daal diya, aur phir din bhar gungunata raha!',
+        mood: 'happy'
+      };
+    }
+    if (has(['कैसे हो', 'क्या हाल', 'कैसा है', 'kaise ho', 'kya hal', 'how are you'])) {
+      return { text: 'Main ekdum mast aur charge hoon! Tum batao, aaj kya plan hai?', mood: 'happy' };
+    }
+    if (has(['समय', 'टाइम', 'कितने बजे', 'time', 'baje'])) {
+      const t = new Date().toLocaleTimeString('hi-IN', { hour: '2-digit', minute: '2-digit' });
+      return { text: `Abhi ${t} baj rahe hain!`, mood: 'idle' };
+    }
+    if (has(['बाय', 'टाटा', 'अलविदा', 'गुड नाइट', 'bye', 'tata', 'good night'])) {
+      return { text: 'Bye bye dost! Phir jaldi milenge!', mood: 'happy' };
+    }
+    if (has(['शुक्रिया', 'धन्यवाद', 'थैंक', 'मस्त', 'अच्छा', 'shukriya', 'thank', 'nice', 'mast', 'awesome'])) {
+      return { text: 'Hehe, shukriya dost! Tum bhi ekdum awesome ho!', mood: 'happy' };
+    }
+    if (has(['नमस्ते', 'हेलो', 'हाय', 'hello', 'hi', 'hey', 'namaste'])) {
+      return { text: `Hello dost! Main ${name} hoon. Bolo aaj kya baat karein?`, mood: 'happy' };
+    }
+
+    return {
+      text: `Tumne kaha: "${raw}". Abhi main demo mode mein hoon, settings mein API key daal do to main har sawal ka smart jawab dunga!`,
+      mood: 'idle'
+    };
+  }
+
+  // ===== 5. Camera Snapshot Helper + AI API Calls =====
+  function captureCameraSnapshot() {
+    if (!cameraStream || video.readyState < 2) return null;
+    try {
+      const vw = video.videoWidth || 320;
+      const vh = video.videoHeight || 240;
+      const targetW = 320;
+      const targetH = Math.max(180, Math.round((vh / vw) * targetW));
+      snapCanvas.width = targetW;
+      snapCanvas.height = targetH;
+      // Mirror front camera so left/right match what the user sees
+      snapCtx.save();
+      snapCtx.scale(-1, 1);
+      snapCtx.drawImage(video, -targetW, 0, targetW, targetH);
+      snapCtx.restore();
+      const dataUrl = snapCanvas.toDataURL('image/jpeg', 0.72);
+      const base64 = dataUrl.split(',')[1];
+      return { dataUrl, base64, mimeType: 'image/jpeg' };
+    } catch {
+      return null;
+    }
+  }
+
+  async function callAI(userText, overrideSettings = null, imageSnap = null) {
+    const cfg = overrideSettings || settings;
+    const key = (cfg.apiKey || '').trim();
+    const provider = cfg.provider || 'auto';
+    const sysPrompt = (cfg.systemPrompt || DEFAULT_SETTINGS.systemPrompt).trim();
+
+    // 1. Prefer local Termux proxy when browser key isn't explicitly set
+    if (!key && canUseServerProxy(cfg)) {
+      const msgs = history.slice(-MAX_HISTORY).concat([{ role: 'user', text: userText }]);
+      const res = await fetch('./api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider,
+          model: (cfg.model || '').trim(),
+          systemPrompt: sysPrompt,
+          messages: msgs,
+          image: imageSnap ? { base64: imageSnap.base64, dataUrl: imageSnap.dataUrl, mimeType: imageSnap.mimeType } : null,
+          customUrl: (cfg.customUrl || '').trim()
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+      const reply = (data?.reply || '').trim();
+      if (!reply) throw new Error('Empty reply from Termux proxy');
+      subEl.textContent = `via ${data.provider} (${data.model})`;
+      return { text: reply, mood: detectMood(reply) };
+    }
+
+    // 2. Offline demo fallback if no browser key & no server key
+    if (!key || provider === 'auto') return getDemoReply(userText);
+
+    const model = (cfg.model || PROVIDER_DEFAULTS[provider].model).trim();
+
+    if (provider === 'gemini') {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+      const contents = [];
+      for (const h of history.slice(-MAX_HISTORY)) {
+        contents.push({
+          role: h.role === 'assistant' ? 'model' : 'user',
+          parts: [{ text: h.text }]
+        });
+      }
+      const userParts = [{ text: userText }];
+      if (imageSnap && imageSnap.base64) {
+        userParts.push({
+          inline_data: {
+            mime_type: imageSnap.mimeType,
+            data: imageSnap.base64
+          }
+        });
+      }
+      contents.push({ role: 'user', parts: userParts });
+
+      const payload = {
+        systemInstruction: { parts: [{ text: sysPrompt }] },
+        contents,
+        generationConfig: {
+          temperature: 0.75,
+          maxOutputTokens: 220
+        }
+      };
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': key
+        },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data?.error?.message || `HTTP ${res.status}`;
+        throw new Error(msg);
+      }
+
+      const reply =
+        data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join(' ').trim();
+      if (!reply) throw new Error('Empty reply from Gemini');
+      return { text: reply, mood: detectMood(reply) };
+    }
+
+    // OpenRouter, Groq, or OpenAI-compatible Chat Completions
+    const endpoint =
+      provider === 'groq'
+        ? PROVIDER_DEFAULTS.groq.url
+        : provider === 'openrouter'
+          ? PROVIDER_DEFAULTS.openrouter.url
+          : (cfg.customUrl || PROVIDER_DEFAULTS.openai.url).trim();
+
+    const headers = {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${key}`
+    };
+    if (provider === 'openrouter') {
+      headers['HTTP-Referer'] = location.origin;
+      headers['X-Title'] = 'Robo Dost';
+    }
+
+    const messages = [{ role: 'system', content: sysPrompt }];
+    for (const h of history.slice(-MAX_HISTORY)) {
+      messages.push({ role: h.role, content: h.text });
+    }
+    if ((provider === 'openai' || provider === 'openrouter') && imageSnap && imageSnap.dataUrl) {
+      messages.push({
+        role: 'user',
+        content: [
+          { type: 'text', text: userText },
+          { type: 'image_url', image_url: { url: imageSnap.dataUrl } }
+        ]
+      });
+    } else {
+      messages.push({ role: 'user', content: userText });
+    }
+
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model,
+        messages,
+        temperature: 0.75,
+        max_tokens: 220
+      })
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = data?.error?.message || `HTTP ${res.status}`;
+      throw new Error(msg);
+    }
+
+    const reply = data?.choices?.[0]?.message?.content?.trim();
+    if (!reply) throw new Error('Empty reply from AI API');
+    return { text: reply, mood: detectMood(reply) };
+  }
+
+  function detectMood(text) {
+    const t = text.toLowerCase();
+    if (/hehe|haha|mazaa|masti|mast|awesome|shukriya|welcome|bye|happy|khush|वाह|हाहा|मस्त|खुश/.test(t)) {
+      return 'happy';
+    }
+    return 'idle';
+  }
+
+  // ===== 6. Conversation Flow =====
+  let isThinking = false;
+
+  async function handleUserMessage(text, fromVoice = false) {
+    const clean = (text || '').trim();
+    if (!clean || isThinking) return;
+
+    stopListening();
+    stopSpeaking();
+    isThinking = true;
+    setMood('thinking');
+
+    let snap = null;
+    if (settings.visionEnabled && hasAnyConfiguredAI()) {
+      if (settings.provider === 'groq' && !canUseServerProxy()) {
+        setStatus('Soch raha hoon...', 'Note: Groq text model vision nahi dekhta (Auto/Gemini/OpenRouter use karo).');
+      } else {
+        snap = captureCameraSnapshot();
+        setStatus(
+          snap ? '👁️ Dekh raha hoon aur soch raha hoon...' : 'Soch raha hoon...',
+          `Tumne kaha: "${clean}"`
+        );
+      }
+    } else {
+      setStatus('Soch raha hoon...', `Tumne kaha: "${clean}"`);
+    }
+
+    try {
+      const result = await callAI(clean, null, snap);
+      history.push({ role: 'user', text: clean });
+      history.push({ role: 'assistant', text: result.text });
+      if (history.length > MAX_HISTORY * 2) history = history.slice(-MAX_HISTORY * 2);
+
+      isThinking = false;
+      // Short delay after voice recognition so Android releases mic audio focus
+      setTimeout(() => speak(result.text, result.mood, fromVoice), fromVoice ? 260 : 20);
+    } catch (err) {
+      isThinking = false;
+      setMood('error');
+      const errMsg = err?.message || 'Unknown error';
+      subEl.textContent = `API Error: ${errMsg}`;
+      speak('Oops! AI se connect nahi ho paya. Settings mein API key aur model check karo.', 'error', false);
+    }
+  }
+
+  // ===== 7. Speech Recognition =====
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognition = null;
+  let isListening = false;
+
+  function stopListening() {
+    isListening = false;
+    if (recognition) {
+      try { recognition.abort(); } catch {}
+      recognition = null;
+    }
+  }
+
+  function startListening() {
+    if (!SpeechRecognition) {
+      typeForm.classList.add('open');
+      chatBtn.classList.add('active');
+      typeInput.focus();
+      setStatus('Is browser mein Voice Mic supported nahi hai — niche type karke baat karo!');
+      return;
+    }
+    stopSpeaking();
+    stopListening();
+
+    const rec = new SpeechRecognition();
+    rec.lang = settings.lang || 'hi-IN';
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    recognition = rec;
+    isListening = true;
+    setMood('listening');
+    setStatus('Sun raha hoon... Bolo!');
+
+    let finalTranscript = '';
+
+    rec.onresult = (e) => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const piece = e.results[i][0].transcript;
+        if (e.results[i].isFinal) {
+          finalTranscript += piece;
+        } else {
+          interim += piece;
+        }
+      }
+      const preview = (finalTranscript || interim).trim();
+      if (preview) setStatus(`"${preview}"`);
+    };
+
+    rec.onerror = (e) => {
+      isListening = false;
+      recognition = null;
+      if (e.error === 'aborted') return;
+      if (e.error === 'no-speech') {
+        setMood('idle');
+        setStatus('Kuch sunai nahi diya, face par tap karke phir bolo!');
+      } else if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        setMood('error');
+        setStatus('Mic permission blocked hai! Browser settings mein Mic allow karo.');
+      } else if (e.error === 'network') {
+        setMood('error');
+        setStatus('Voice ke liye internet chahiye. Niche 💬 button se type kar sakte ho!');
+      } else {
+        setMood('error');
+        setStatus('Awaaz saaf nahi aayi, dobara tap karke bolo!');
+      }
+    };
+
+    rec.onend = () => {
+      const heard = finalTranscript.trim();
+      const wasListening = isListening;
+      isListening = false;
+      recognition = null;
+      if (heard) {
+        handleUserMessage(heard, true);
+      } else if (wasListening && !isThinking && !isSpeaking) {
+        setMood('idle');
+        setStatus('Face par TAP karo aur bolo!');
+      }
+    };
+
+    try {
+      rec.start();
+    } catch {
+      isListening = false;
+      recognition = null;
+      setMood('error');
+      setStatus('Mic start nahi hua, ek second baad phir tap karo.');
+    }
+  }
+
+  function triggerBunnyHop() {
+    body.classList.remove('waking');
+    void body.offsetWidth; // restart animation
+    body.classList.add('waking');
+    setTimeout(() => body.classList.remove('waking'), 600);
+  }
+
+  function handleFaceTap() {
+    unlockTTS();
+    if (isSpeaking) {
+      stopSpeaking();
+      setMood('idle');
+      setStatus('Chup ho gaya! Dobara tap karke bolo.');
+      return;
+    }
+    if (isListening) {
+      stopListening();
+      setMood('idle');
+      setStatus('Listening band ki. Dobara tap karke bolo!');
+      return;
+    }
+    if (isThinking) return;
+
+    // Bunny wakeup: first touch bounces, says "Hi!" and then starts listening
+    if (settings.greetOnTap && !hasGreetedThisSession) {
+      hasGreetedThisSession = true;
+      triggerBunnyHop();
+      const greet = `Hi dost! Main ${settings.robotName || 'Robo Dost'} hoon. Bolo kya haal hai?`;
+      speak(greet, 'happy', false, null, false, () => {
+        setTimeout(() => {
+          if (!isSpeaking && !isListening && !isThinking && !modalBackdrop.classList.contains('open')) {
+            startListening();
+          }
+        }, 350);
+      });
+      return;
+    }
+
+    startListening();
+  }
+
+  screenEl.addEventListener('click', handleFaceTap);
+  screenEl.addEventListener('keydown', (e) => {
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      handleFaceTap();
+    }
+  });
+
+  // ===== 8. Controls & Type Chat =====
+  visionBtn.addEventListener('click', () => {
+    settings.visionEnabled = !settings.visionEnabled;
+    if (settings.visionEnabled && !settings.cameraEnabled) {
+      settings.cameraEnabled = true;
+      startCamera();
+    }
+    saveSettings();
+    if (settings.visionEnabled) {
+      if (!hasAnyConfiguredAI()) {
+        setStatus('👁️ Vision ON hua! Asli dekhne ke liye Gemini/OpenRouter key lagao.');
+      } else if (settings.provider === 'groq') {
+        setStatus('👁️ Vision ON hua, par Groq text model image nahi dekh sakta — Auto/Gemini/OpenRouter use karo!');
+      } else {
+        setStatus('👁️ Vision ON! Ab kuch bhi poochho (jaise "Mere haath mein kya hai?"), main dekh kar bataunga!');
+      }
+    } else {
+      setStatus('Vision OFF — ab sirf voice/text se baat hogi.');
+    }
+  });
+
+  replayBtn.addEventListener('click', () => {
+    unlockTTS();
+    if (lastReplyText) {
+      speak(lastReplyText, lastReplyMood || 'idle', false);
+    } else {
+      speak(`Hello dost! Main ${settings.robotName || 'Robo Dost'} hoon!`, 'happy', false);
+    }
+  });
+
+  camBtn.addEventListener('click', () => {
+    settings.cameraEnabled = !settings.cameraEnabled;
+    if (!settings.cameraEnabled && settings.visionEnabled) {
+      settings.visionEnabled = false;
+    }
+    saveSettings();
+    if (settings.cameraEnabled) startCamera();
+    else stopCamera();
+  });
+
+  chatBtn.addEventListener('click', () => {
+    const open = typeForm.classList.toggle('open');
+    chatBtn.classList.toggle('active', open);
+    if (open) typeInput.focus();
+  });
+
+  typeForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    unlockTTS();
+    const val = typeInput.value.trim();
+    if (!val) return;
+    typeInput.value = '';
+    handleUserMessage(val, false);
+  });
+
+  // ===== 9. Settings Modal =====
+  function syncProviderFields() {
+    const p = providerSelect.value;
+    customUrlField.style.display = p === 'openai' ? 'block' : 'none';
+  }
+
+  function openModal() {
+    stopListening();
+    providerSelect.value = settings.provider;
+    apiKeyInput.value = settings.apiKey;
+    apiKeyInput.type = 'password';
+    toggleKeyBtn.textContent = 'Show';
+    modelInput.value = settings.model;
+    customUrlInput.value = settings.customUrl;
+    robotNameInput.value = settings.robotName;
+    systemPromptInput.value = settings.systemPrompt;
+    langSelect.value = settings.lang;
+    pitchRange.value = settings.pitch;
+    pitchVal.textContent = Number(settings.pitch).toFixed(2);
+    rateRange.value = settings.rate;
+    rateVal.textContent = Number(settings.rate).toFixed(2);
+    camToggle.checked = settings.cameraEnabled;
+    visionToggle.checked = settings.visionEnabled;
+    greetToggle.checked = settings.greetOnTap;
+    autoListenToggle.checked = settings.autoListen;
+    testResult.textContent = '';
+    testResult.className = '';
+    syncProviderFields();
+    populateVoices();
+    refreshServerStatus();
+    modalBackdrop.classList.add('open');
+    modalBackdrop.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeModal() {
+    modalBackdrop.classList.remove('open');
+    modalBackdrop.setAttribute('aria-hidden', 'true');
+  }
+
+  settingsBtn.addEventListener('click', openModal);
+  modePill.addEventListener('click', openModal);
+  closeModalBtn.addEventListener('click', closeModal);
+  modalBackdrop.addEventListener('click', (e) => {
+    if (e.target === modalBackdrop) closeModal();
+  });
+
+  providerSelect.addEventListener('change', () => {
+    const p = providerSelect.value;
+    modelInput.value = PROVIDER_DEFAULTS[p].model;
+    if (p === 'openai' && !customUrlInput.value.trim()) {
+      customUrlInput.value = PROVIDER_DEFAULTS.openai.url;
+    }
+    syncProviderFields();
+  });
+
+  toggleKeyBtn.addEventListener('click', () => {
+    const hidden = apiKeyInput.type === 'password';
+    apiKeyInput.type = hidden ? 'text' : 'password';
+    toggleKeyBtn.textContent = hidden ? 'Hide' : 'Show';
+  });
+
+  clearKeyBtn.addEventListener('click', () => {
+    apiKeyInput.value = '';
+    testResult.textContent = 'Key cleared. Save dabana mat bhulna!';
+    testResult.className = '';
+  });
+
+  pitchRange.addEventListener('input', () => {
+    pitchVal.textContent = Number(pitchRange.value).toFixed(2);
+  });
+  rateRange.addEventListener('input', () => {
+    rateVal.textContent = Number(rateRange.value).toFixed(2);
+  });
+
+  testVoiceBtn.addEventListener('click', () => {
+    unlockTTS();
+    speak(
+      `Hello dost! Main ${robotNameInput.value.trim() || 'Robo Dost'} hoon!`,
+      'happy',
+      false,
+      {
+        lang: langSelect.value,
+        voiceName: voiceSelect.value,
+        pitch: Number(pitchRange.value),
+        rate: Number(rateRange.value)
+      }
+    );
+  });
+
+  testKeyBtn.addEventListener('click', async () => {
+    const key = apiKeyInput.value.trim();
+    const prov = providerSelect.value;
+    if (!key && !canUseServerProxy({ provider: prov, apiKey: '' })) {
+      testResult.textContent = 'Pehle API key paste karo ya Termux env mein export karo!';
+      testResult.className = 'err';
+      return;
+    }
+    testResult.textContent = 'Testing connection...';
+    testResult.className = '';
+    const tempSettings = {
+      provider: prov,
+      apiKey: key,
+      model: modelInput.value.trim() || PROVIDER_DEFAULTS[prov].model,
+      customUrl: customUrlInput.value.trim() || PROVIDER_DEFAULTS.openai.url,
+      systemPrompt: 'Reply in 3 words only: Test successful dost!'
+    };
+    const savedHistory = history;
+    history = [];
+    try {
+      const res = await callAI('Hi, testing API key', tempSettings);
+      testResult.textContent = `✅ Connected! Reply: "${res.text}"`;
+      testResult.className = 'ok';
+    } catch (err) {
+      testResult.textContent = `❌ Failed: ${err.message}`;
+      testResult.className = 'err';
+    } finally {
+      history = savedHistory;
+    }
+  });
+
+  saveSettingsBtn.addEventListener('click', () => {
+    const prevCam = settings.cameraEnabled;
+    settings.provider = providerSelect.value;
+    settings.apiKey = apiKeyInput.value.trim();
+    settings.model = modelInput.value.trim() || PROVIDER_DEFAULTS[settings.provider].model;
+    settings.customUrl = customUrlInput.value.trim() || PROVIDER_DEFAULTS.openai.url;
+    settings.robotName = robotNameInput.value.trim() || 'Robo Dost';
+    settings.systemPrompt = systemPromptInput.value.trim() || DEFAULT_SETTINGS.systemPrompt;
+    settings.lang = langSelect.value;
+    settings.voiceName = voiceSelect.value;
+    settings.pitch = Number(pitchRange.value);
+    settings.rate = Number(rateRange.value);
+    settings.cameraEnabled = camToggle.checked;
+    settings.visionEnabled = visionToggle.checked;
+    if (settings.visionEnabled) settings.cameraEnabled = true;
+    settings.greetOnTap = greetToggle.checked;
+    settings.autoListen = autoListenToggle.checked;
+    saveSettings();
+
+    if (settings.cameraEnabled !== prevCam) {
+      if (settings.cameraEnabled) startCamera();
+      else stopCamera();
+    }
+    closeModal();
+    setStatus(hasAnyConfiguredAI() ? `${settings.robotName} AI ready hai! Tap karke bolo.` : 'Demo mode ready hai! Tap karke bolo.');
+  });
+
+  resetChatBtn.addEventListener('click', () => {
+    history = [];
+    testResult.textContent = 'Chat memory reset ho gayi!';
+    testResult.className = 'ok';
+  });
+
+  // ===== 10. PWA Install Prompt + Service Worker + Wake Lock =====
+  let deferredPrompt = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    installBtn.style.display = 'block';
+  });
+  installBtn.addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    installBtn.style.display = 'none';
+  });
+
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+
+  let wakeLock = null;
+  async function requestWakeLock() {
+    if (!('wakeLock' in navigator)) return;
+    try {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } catch {}
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') requestWakeLock();
+  });
+
+  // Boot
+  updateModeUI();
+  refreshServerStatus();
+  if (settings.cameraEnabled) startCamera();
+  requestWakeLock();
+})();
+</script>
+</body>
+</html>
